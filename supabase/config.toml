@@ -1,0 +1,14 @@
+project_id = "creator-hq"
+
+# Called by the browser redirect from Google, so it cannot carry a user JWT.
+# It is protected by single-use, expiring OAuth state instead.
+[functions.oauth-callback]
+verify_jwt = false
+
+# Called by the scheduler, protected by the WORKER_SECRET header.
+[functions.publish-worker]
+verify_jwt = false
+
+# Accepts either a signed-in user (manual "Sync now") or the scheduler's WORKER_SECRET.
+[functions.sync-analytics]
+verify_jwt = false
