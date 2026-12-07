@@ -38,7 +38,7 @@ export default function Settings() {
     const ok = params.get("connected"), bad = params.get("connect_error");
     if (!ok && !bad) return;
     if (ok) { toast(`${PLATFORMS[ok as PlatformKey]?.label ?? "Platform"} connected`); qc.invalidateQueries({ queryKey: ["social"] }); }
-    else toast(CONNECT_ERRORS[bad!] ?? "Couldn’t connect the platform.", "error");
+    else toast(`${CONNECT_ERRORS[bad!] ?? "Couldn’t connect the platform."}${params.get("detail") ? ` (${params.get("detail")})` : ""}`, "error");
     setParams({}, { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

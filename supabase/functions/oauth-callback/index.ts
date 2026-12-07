@@ -63,6 +63,8 @@ Deno.serve(async (req) => {
     return back(`connected=${st.platform}`);
   } catch (e) {
     console.error(e);
-    return back("connect_error=failed");
+    // Show the reason in the app (first 160 chars, no secrets are ever in these messages).
+    const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
+    return back(`connect_error=failed&detail=${encodeURIComponent(msg.slice(0, 160))}`);
   }
 });
