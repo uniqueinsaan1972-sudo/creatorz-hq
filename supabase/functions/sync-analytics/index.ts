@@ -38,7 +38,7 @@ async function syncWorkspace(db: SupabaseClient, workspaceId: string): Promise<{
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   try {
     const db = admin();
     const secret = Deno.env.get("WORKER_SECRET");

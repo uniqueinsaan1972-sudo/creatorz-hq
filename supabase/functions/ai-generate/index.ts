@@ -28,7 +28,7 @@ const ctx = (b: Record<string, unknown>) =>
   `Video topic: ${str(b.about, 1200)}\nNiche: ${str(b.niche, 100) || "not given"}\nAudience: ${str(b.audience, 150) || "not given"}\nKeywords from the creator: ${str(b.keywords, 200) || "none"}\nWrite in: ${str(b.language, 30) || "English"}`;
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   try {
     const user = await requireUser(req);
     const b = await req.json();

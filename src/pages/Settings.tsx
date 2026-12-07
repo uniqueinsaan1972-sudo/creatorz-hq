@@ -53,7 +53,7 @@ export default function Settings() {
         {section === "profile" && <ProfileSection />}
         {section === "account" && <AccountSection />}
         {section === "workspace" && <WorkspaceSection />}
-        {section === "platforms" && <Platforms />}
+        {section === "platforms" && <><PublerCard /><Platforms /></>}
         {section === "notifications" && <NotificationsSection />}
         {section === "security" && <SecuritySection />}
       </div>
@@ -364,10 +364,12 @@ function Platforms() {
                     {a ? <Badge tone="green">Connected</Badge> : <Badge>Not connected</Badge>}
                     {can.connect && (a
                       ? <Button size="sm" onClick={() => setConfirm(a)}>Disconnect</Button>
+                      : k === "tiktok" ? <span className="text-xs text-muted">Not built yet</span>
                       : <Button size="sm" variant="primary" disabled={busy === k} onClick={() => connect(k)}>{busy === k ? "Opening…" : "Connect"}</Button>)}
                   </div>
                 </div>
-                {!a && <p className="mt-1 text-xs text-muted">{PLATFORMS[k].access}</p>}
+                {!a && <p className="mt-1 text-xs text-muted">{k === "tiktok" ? "Not built yet. TikTok needs its own API approval (or the optional Publer route above)." : PLATFORMS[k].access}</p>}
+                {a?.via === "publer" && <p className="mt-1 text-xs text-muted">Posts go through Publer.</p>}
               </li>
             );
           })}
@@ -378,6 +380,58 @@ function Platforms() {
         footer={<><Button onClick={() => setConfirm(null)}>Cancel</Button><Button variant="danger" disabled={disconnect.isPending} onClick={doDisconnect}>Disconnect</Button></>}>
         <p className="text-[13px] text-muted">We’ll revoke access at the platform and delete the saved connection. Posts still queued for this account will be cancelled.</p>
       </Dialog>
+    </Card>
+  );
+}
+
+function PublerCard() {
+  const { workspace, can } = useAuth();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { data } = useSocialAccounts();
+  const linked = (data ?? []).filter((a) => a.via === "publer");
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [choices, setChoices] = useState<{ id: string; name: string }[] | null>(null);
+
+  const run = async (publerWorkspaceId?: string) => {
+    setBusy(true);
+    try {
+      const r = await socialService.publerConnect(workspace!.id, key.trim(), publerWorkspaceId);
+      if (r.needWorkspace) { setChoices(r.workspaces ?? []); return; }
+      setChoices(null); setKey("");
+      toast(`Publer connected: ${(r.connected ?? []).map((c) => c.platform).join(", ") || "no new accounts"}`);
+      qc.invalidateQueries({ queryKey: ["social"] });
+    } catch (e) { toast(errMsg(e), "error"); } finally { setBusy(false); }
+  };
+  const off = async () => {
+    setBusy(true);
+    try { await socialService.publerDisconnect(workspace!.id); toast("Publer disconnected."); qc.invalidateQueries({ queryKey: ["social"] }); qc.invalidateQueries({ queryKey: ["jobs"] }); }
+    catch (e) { toast(errMsg(e), "error"); } finally { setBusy(false); }
+  };
+
+  return (
+    <Card className="mb-4">
+      <CardHeader title="Publer (optional, paid)" description="Only if you want TikTok now or to avoid Meta setup: connect accounts inside Publer, then paste your Publer API key. Needs a Publer Business plan." />
+      <CardBody className="space-y-3">
+        {linked.length > 0 && <p className="text-[13px]">Connected through Publer: {linked.map((a) => `${PLATFORMS[a.platform].label} (${a.display_name})`).join(", ")}</p>}
+        {can.connect ? (
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) run(); }}>
+            <Input type="password" autoComplete="off" placeholder="Publer API key" value={key} onChange={(e) => setKey(e.target.value)} />
+            {choices && (
+              <div className="flex flex-wrap gap-2">
+                <span className="text-xs text-muted">Which Publer workspace?</span>
+                {choices.map((c) => <Button key={c.id} size="sm" type="button" disabled={busy} onClick={() => run(c.id)}>{c.name}</Button>)}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Button type="submit" variant="primary" disabled={busy || !key.trim()}>{busy ? "Working…" : linked.length ? "Update key" : "Connect Publer"}</Button>
+              {linked.length > 0 && <Button type="button" disabled={busy} onClick={off}>Disconnect Publer</Button>}
+            </div>
+            <p className="text-xs text-muted">Find the key in Publer under Settings, then Access and API. It is stored encrypted and never shown again.</p>
+          </form>
+        ) : <Notice>Only owners and admins can connect Publer.</Notice>}
+      </CardBody>
     </Card>
   );
 }

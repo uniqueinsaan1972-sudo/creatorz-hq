@@ -18,7 +18,26 @@ Deno.serve(async (req) => {
     const { data: st } = await db.from("oauth_states").delete().eq("state", state).select().maybeSingle();
     if (!st || new Date(st.expires_at).getTime() < Date.now()) return back("connect_error=invalid_state");
     const p = PROVIDERS[st.platform];
-    if (!p || p.status !== "available" || !p.fetchAccount) return back("connect_error=unsupported");
+    if (!p || p.status !== "available" || (!p.fetchAccount && !p.connect)) return back("connect_error=unsupported");
+
+    if (p.connect) {
+      // Meta: one login yields a Facebook Page and, if linked, its Instagram account.
+      const accounts = await p.connect(code, redirectUri());
+      for (const a of accounts) {
+        const { data: row, error } = await db.from("social_accounts").upsert({
+          workspace_id: st.workspace_id, platform: a.platform, external_id: a.externalId, display_name: a.name, avatar_url: a.avatar ?? null,
+          connected_by: st.user_id, via: "direct", last_synced_at: new Date().toISOString(),
+        }, { onConflict: "workspace_id,platform" }).select("id").single();
+        if (error || !row) throw error;
+        const { error: te } = await db.from("social_tokens").upsert({
+          account_id: row.id, access_token_enc: await encrypt(a.accessToken), refresh_token_enc: null,
+          expires_at: a.expiresIn ? new Date(Date.now() + a.expiresIn * 1000).toISOString() : null, scopes: null, updated_at: new Date().toISOString(),
+        });
+        if (te) throw te;
+      }
+      await audit(db, st.workspace_id, st.user_id, "social.connected", { platform: st.platform, accounts: accounts.map((a) => a.platform) });
+      return back(`connected=${st.platform}`);
+    }
 
     const tr = await fetch(p.tokenUrl, {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },

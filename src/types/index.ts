@@ -2,7 +2,7 @@ export const PLATFORM_KEYS = ["youtube", "instagram", "tiktok", "facebook"] as c
 export type PlatformKey = (typeof PLATFORM_KEYS)[number];
 
 // Platforms the backend can actually publish to today. Keep in sync with supabase/functions/_shared/providers.ts.
-export const PUBLISHABLE: PlatformKey[] = ["youtube"];
+export const PUBLISHABLE: PlatformKey[] = ["youtube", "instagram", "facebook"];
 
 export type MetaFieldName = "title" | "description" | "tags" | "caption" | "hashtags";
 export interface MetaField { name: MetaFieldName; label: string; multiline?: boolean; hint?: string }
@@ -28,7 +28,7 @@ export const PLATFORMS: Record<PlatformKey, PlatformConfig> = {
   instagram: {
     label: "Instagram",
     coverLabel: "Cover image",
-    access: "Meta app review and an Instagram professional account are required to publish.",
+    access: "Meta login. Needs an Instagram Professional account linked to your Facebook Page. Posts are Reels.",
     fields: [
       { name: "caption", label: "Caption", multiline: true, hint: "Up to 2,200 characters." },
       { name: "hashtags", label: "Hashtags" },
@@ -46,7 +46,7 @@ export const PLATFORMS: Record<PlatformKey, PlatformConfig> = {
   facebook: {
     label: "Facebook",
     coverLabel: "Cover image",
-    access: "Meta app review and a Facebook Page are required to publish.",
+    access: "Meta login. Needs a Facebook Page. Connecting Facebook also connects its linked Instagram.",
     fields: [{ name: "caption", label: "Post text", multiline: true }],
   },
 };
@@ -89,5 +89,5 @@ export interface PublishJob {
   videos: { title: string } | null;
 }
 export interface SocialAccount {
-  id: string; platform: PlatformKey; display_name: string; avatar_url: string | null; last_synced_at: string | null;
+  id: string; platform: PlatformKey; display_name: string; avatar_url: string | null; last_synced_at: string | null; via: "direct" | "publer";
 }

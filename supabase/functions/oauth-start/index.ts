@@ -3,7 +3,7 @@ import { cors, json } from "../_shared/cors.ts";
 import { PROVIDERS, redirectUri } from "../_shared/providers.ts";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   try {
     const user = await requireUser(req);
     const { workspaceId, platform } = await req.json();
@@ -21,7 +21,8 @@ Deno.serve(async (req) => {
     if (error) throw error;
 
     const params = new URLSearchParams({
-      client_id: p.clientId()!, redirect_uri: redirectUri(), response_type: "code", scope: p.scopes.join(" "), state, ...p.extraAuth,
+      client_id: p.clientId()!, redirect_uri: redirectUri(), response_type: "code", state, ...p.extraAuth,
+      ...(p.authParams?.() ?? { scope: p.scopes.join(p.scopeSep ?? " ") }),
     });
     return json({ url: `${p.authUrl}?${params}` });
   } catch (e) { return fail(e); }

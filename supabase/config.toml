@@ -12,3 +12,21 @@ verify_jwt = false
 # Accepts either a signed-in user (manual "Sync now") or the scheduler's WORKER_SECRET.
 [functions.sync-analytics]
 verify_jwt = false
+
+# These functions check the signed-in user themselves (requireUser in _shared/auth.ts).
+# Turning the gateway JWT check off lets the browser's CORS preflight (OPTIONS, which carries
+# no token) through, and avoids rejections with the newer sb_publishable_ keys.
+[functions.oauth-start]
+verify_jwt = false
+
+[functions.disconnect-account]
+verify_jwt = false
+
+[functions.publishing-actions]
+verify_jwt = false
+
+[functions.ai-generate]
+verify_jwt = false
+
+[functions.publer-connect]
+verify_jwt = false

@@ -60,6 +60,8 @@ export default function Upload() {
   const { data: accounts } = useSocialAccounts();
   const create = useCreateDraft();
   const connected = new Map(accounts?.map((a) => [a.platform, a.display_name]));
+  const viaPubler = new Set(accounts?.filter((a) => a.via === "publer").map((a) => a.platform));
+  const publishable = (p: PlatformKey) => PUBLISHABLE.includes(p) || viaPubler.has(p);
 
   const [step, setStep] = useState(0);
   // 1 video
@@ -169,8 +171,8 @@ export default function Upload() {
       if (!can.publish) return toast("Your role can’t publish or schedule.", "error");
       if (!file) return toast("Add a video file before publishing.", "error");
       if (platforms.length === 0) return toast("Pick at least one platform.", "error");
-      const bad = platforms.find((p) => !PUBLISHABLE.includes(p) || !connected.has(p));
-      if (bad) return toast(!PUBLISHABLE.includes(bad) ? `${PLATFORMS[bad].label} can’t publish yet. Save a draft instead.` : `Connect ${PLATFORMS[bad].label} in Settings first.`, "error");
+      const bad = platforms.find((p) => !publishable(p) || !connected.has(p));
+      if (bad) return toast(!publishable(bad) ? `${PLATFORMS[bad].label} can’t publish yet. Save a draft instead.` : `Connect ${PLATFORMS[bad].label} in Settings first.`, "error");
       if (mode === "schedule" && (!scheduleAt || new Date(scheduleAt).getTime() < Date.now())) return toast("Pick a time in the future.", "error");
     }
     setProgress(0);
@@ -341,7 +343,7 @@ export default function Upload() {
       <>
         <p className="px-1 text-[13px] text-muted">Pick where this video should go. You can still save it as a draft for any platform.</p>
         {PLATFORM_KEYS.map((p) => {
-          const on = platforms.includes(p), acct = connected.get(p), can_ = PUBLISHABLE.includes(p);
+          const on = platforms.includes(p), acct = connected.get(p), can_ = publishable(p);
           return (
             <button key={p} type="button" aria-pressed={on} onClick={() => setPlatforms(on ? platforms.filter((x) => x !== p) : [...platforms, p])}
               className={cn("glass flex w-full items-center gap-3 rounded-3xl p-4 text-left transition active:scale-[0.99]", on && "ring-2 ring-brand")}>
@@ -358,7 +360,7 @@ export default function Upload() {
     const shown = platforms.length ? platforms : PLATFORM_KEYS.slice(0, 1);
     const tab = previewTab && shown.includes(previewTab) ? previewTab : shown[0];
     const meta = buildMeta()[tab];
-    const issues = platforms.flatMap((p) => [!PUBLISHABLE.includes(p) ? `${PLATFORMS[p].label} can’t be published yet (draft only).` : !connected.has(p) ? `${PLATFORMS[p].label} isn’t connected.` : ""]).filter(Boolean);
+    const issues = platforms.flatMap((p) => [!publishable(p) ? `${PLATFORMS[p].label} can’t be published yet (draft only).` : !connected.has(p) ? `${PLATFORMS[p].label} isn’t connected.` : ""]).filter(Boolean);
     body = (
       <>
         <GlassCard className="p-4"><p className="text-[16px] font-semibold leading-snug">{mainTitle || "No title yet"}</p><p className="mt-1 text-xs text-muted">{file ? `${file.name} · ${formatBytes(file.size)}` : "No video file attached"} · {platforms.length ? platforms.map((p) => PLATFORMS[p].label).join(", ") : "No platforms"}</p></GlassCard>

@@ -17,7 +17,7 @@ async function syncVideoStatus(db: SupabaseClient, videoId: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   try {
     const user = await requireUser(req);
     const body = await req.json();
@@ -40,9 +40,10 @@ Deno.serve(async (req) => {
       const rows = [];
       for (const platform of platforms) {
         const p = PROVIDERS[platform];
-        if (!p || p.status !== "available" || !p.publish) throw new HttpError(400, `${p?.label ?? platform} can’t publish yet. ${p?.note ?? ""}`);
-        const { data: acc } = await db.from("social_accounts").select("id").eq("workspace_id", workspaceId).eq("platform", platform).maybeSingle();
+        if (!p) throw new HttpError(400, `Unknown platform ${platform}.`);
+        const { data: acc } = await db.from("social_accounts").select("id, via").eq("workspace_id", workspaceId).eq("platform", platform).maybeSingle();
         if (!acc) throw new HttpError(400, `Connect ${p.label} in Settings first.`);
+        if (acc.via !== "publer" && (p.status !== "available" || !p.publish)) throw new HttpError(400, `${p.label} can’t publish yet. ${p.note}`);
         rows.push({ workspace_id: workspaceId, video_id: videoId, platform, account_id: acc.id, scheduled_for: when.toISOString(), created_by: user.id });
       }
       const { data: jobs, error } = await db.from("publishing_jobs").insert(rows).select("id, workspace_id, video_id, platform");
